@@ -28,4 +28,13 @@ public class OrderEntity : AuditableEntity
     public AddressEntity Address { get; set; } = null!;
 
     public ICollection<OrderItemEntity> Items { get; set; } = new List<OrderItemEntity>();
+
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal DiscountAmount { get; set; } = 0;
+
+    public Guid? CouponId { get; set; }
+
+    [ForeignKey(nameof(CouponId))]
+    public CouponEntity? Coupon { get; set; }
+
 }

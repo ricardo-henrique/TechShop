@@ -11,12 +11,20 @@ namespace TechShopApi.Services;
 public class OrderService : IOrderService
 {
     private readonly IOrderRepository _orderRepository;
-    private readonly AppDbContext _context;
+    private readonly IAddressRepository _addressRepository;
+    private readonly IProductRepository _productRepository;
+    private readonly ICouponRepository _couponRepository;
 
-    public OrderService(IOrderRepository orderRepository, AppDbContext context)
+    public OrderService(
+        IOrderRepository orderRepository,
+        IAddressRepository addressRepository,
+        IProductRepository productRepository,
+        ICouponRepository couponRepository)
     {
         _orderRepository = orderRepository;
-        _context = context;
+        _addressRepository = addressRepository;
+        _productRepository = productRepository;
+        _couponRepository = couponRepository;
     }
 
     public async Task<IEnumerable<OrderResponseDto>> GetAllOrdersAsync()
@@ -41,23 +49,21 @@ public class OrderService : IOrderService
 
     public async Task<OrderResponseDto> CreateOrderAsync(Guid userId, CreateOrderDto dto)
     {
-        // 1. Validate that the shipping address exists and belongs to the customer
-        var address = await _context.Addresses.FirstOrDefaultAsync(a => a.Id == dto.AddressId)
+        // 1. Validate shipping address existence and ownership
+        var address = await _addressRepository.GetByIdAsync(dto.AddressId)
             ?? throw new NotFoundException(nameof(AddressEntity), dto.AddressId);
 
         if (address.UserId != userId)
             throw new ForbiddenException("You can only use your own shipping addresses.");
 
-        // 2. Group duplicate product IDs in case the request sends the same product twice
+        // 2. Group duplicate product IDs and fetch products
         var groupedItems = dto.Items
             .GroupBy(i => i.ProductId)
             .Select(g => new { ProductId = g.Key, Quantity = g.Sum(x => x.Quantity) })
             .ToList();
 
-        var productIds = groupedItems.Select(i => i.ProductId).ToList();
-        var products = await _context.Products
-            .Where(p => productIds.Contains(p.Id))
-            .ToDictionaryAsync(p => p.Id);
+        var productIds = groupedItems.Select(i => i.ProductId);
+        var products = await _productRepository.GetByIdsAsync(productIds);
 
         await using var transaction = await _orderRepository.BeginTransactionAsync();
 
@@ -65,12 +71,12 @@ public class OrderService : IOrderService
         {
             UserId = userId,
             AddressId = dto.AddressId,
-            Status = OrderStatus.Pending,
-            CreatedAt = DateTime.UtcNow
+            Status = OrderStatus.Pending
         };
 
-        decimal totalAmount = 0;
+        decimal subtotalAmount = 0;
 
+        // 3. Loop through items, deduct stock, and calculate subtotalAmount
         foreach (var item in groupedItems)
         {
             if (!products.TryGetValue(item.ProductId, out var product))
@@ -79,9 +85,7 @@ public class OrderService : IOrderService
             if (product.StockQuantity < item.Quantity)
                 throw new BusinessRuleException($"Insufficient stock for '{product.Name}'. Available: {product.StockQuantity}.");
 
-            // Deduct stock
             product.StockQuantity -= item.Quantity;
-            product.UpdatedAt = DateTime.UtcNow;
 
             var orderItem = new OrderItemEntity
             {
@@ -89,22 +93,57 @@ public class OrderService : IOrderService
                 ProductId = product.Id,
                 Product = product,
                 Quantity = item.Quantity,
-                UnitPrice = product.Price,
-                CreatedAt = DateTime.UtcNow
+                UnitPrice = product.Price
             };
 
-            totalAmount += product.Price * item.Quantity;
+            subtotalAmount += product.Price * item.Quantity;
             order.Items.Add(orderItem);
         }
 
-        order.TotalAmount = totalAmount;
+        // 4. 👇 APPLY COUPON HERE (Right after the foreach loop, before AddAsync)
+        decimal discountAmount = 0;
+        CouponEntity? appliedCoupon = null;
 
+        if (!string.IsNullOrWhiteSpace(dto.CouponCode))
+        {
+            appliedCoupon = await _couponRepository.GetByCodeAsync(dto.CouponCode.Trim())
+                ?? throw new NotFoundException(nameof(CouponEntity), dto.CouponCode);
+
+            if (!appliedCoupon.IsActive || (appliedCoupon.ExpiresAt.HasValue && appliedCoupon.ExpiresAt.Value <= DateTime.UtcNow))
+                throw new BusinessRuleException("This coupon is inactive or has expired.");
+
+            if (await _couponRepository.HasUserUsedCouponAsync(userId, appliedCoupon.Id))
+                throw new BusinessRuleException("You have already used this coupon.");
+
+            if (appliedCoupon.MinimumOrderAmount.HasValue && subtotalAmount < appliedCoupon.MinimumOrderAmount.Value)
+                throw new BusinessRuleException($"Minimum order amount of {appliedCoupon.MinimumOrderAmount.Value:C} is required for this coupon.");
+
+            discountAmount = Math.Round(subtotalAmount * (appliedCoupon.DiscountPercentage / 100m), 2);
+        }
+
+        order.CouponId = appliedCoupon?.Id;
+        order.DiscountAmount = discountAmount;
+        order.TotalAmount = subtotalAmount - discountAmount;
+
+        // 5. Save order and record coupon usage for this user
         await _orderRepository.AddAsync(order);
+
+        if (appliedCoupon is not null)
+        {
+            await _couponRepository.AddUsageAsync(new UserCouponUsageEntity
+            {
+                UserId = userId,
+                CouponId = appliedCoupon.Id,
+                OrderId = order.Id
+            });
+        }
+
         await _orderRepository.SaveChangesAsync();
         await transaction.CommitAsync();
 
         return MapToDto(order);
     }
+
 
     public async Task UpdateOrderStatusAsync(Guid orderId, UpdateOrderStatusDto dto)
     {
@@ -158,6 +197,7 @@ public class OrderService : IOrderService
             AddressId: order.AddressId,
             Status: order.Status,
             TotalAmount: order.TotalAmount,
+            DiscountAmount: order.DiscountAmount,
             CreatedAt: order.CreatedAt,
             Items: order.Items.Select(i => new OrderItemResponseDto(
                 ProductId: i.ProductId,

@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using TechShopApi.Database;
+using TechShopApi.Data;
 using TechShopApi.Entities;
 using TechShopApi.Middleware;
 using TechShopApi.OpenApi;
@@ -151,8 +152,8 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
-//// 9. Run Migrations & Seed Initial Admin + Categories
-//await DbInitializer.SeedAsync(app.Services);
+// 9. Run Migrations & Seed Initial Admin + Categories
+await DbInitializer.SeedAsync(app.Services);
 
 // 10. HTTP Request Pipeline (Order matters!)
 app.UseExceptionHandler();

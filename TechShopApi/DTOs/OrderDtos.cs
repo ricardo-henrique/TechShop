@@ -10,7 +10,8 @@ public record OrderItemRequestDto(
 
 public record CreateOrderDto(
     [Required] Guid AddressId,
-    [Required, MinLength(1)] List<OrderItemRequestDto> Items
+    [Required, MinLength(1)] List<OrderItemRequestDto> Items,
+    [MaxLength(50)] string? CouponCode = null
 );
 
 public record UpdateOrderStatusDto(
@@ -30,6 +31,7 @@ public record OrderResponseDto(
     Guid UserId,
     Guid AddressId,
     OrderStatus Status,
+    decimal DiscountAmount,
     decimal TotalAmount,
     DateTime CreatedAt,
     List<OrderItemResponseDto> Items

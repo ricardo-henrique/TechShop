@@ -16,6 +16,8 @@ public class AppDbContext : DbContext
     public DbSet<ProductEntity> Products => Set<ProductEntity>();
     public DbSet<OrderEntity> Orders => Set<OrderEntity>();
     public DbSet<OrderItemEntity> OrderItems => Set<OrderItemEntity>();
+    public DbSet<CouponEntity> Coupons => Set<CouponEntity>();
+    public DbSet<UserCouponUsageEntity> UserCouponUsages => Set<UserCouponUsageEntity>();
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
@@ -112,6 +114,27 @@ public class AppDbContext : DbContext
             entity.HasOne(oi => oi.Product)
                 .WithMany()
                 .HasForeignKey(oi => oi.ProductId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<UserCouponUsageEntity>(entity =>
+        {
+            // Guarantees a user can never redeem the same coupon more than once
+            entity.HasIndex(u => new { u.UserId, u.CouponId }).IsUnique();
+
+            entity.HasOne(u => u.User)
+                .WithMany()
+                .HasForeignKey(u => u.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(u => u.Coupon)
+                .WithMany(c => c.Usages)
+                .HasForeignKey(u => u.CouponId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(u => u.Order)
+                .WithMany()
+                .HasForeignKey(u => u.OrderId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

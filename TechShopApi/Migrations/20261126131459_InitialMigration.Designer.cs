@@ -12,7 +12,7 @@ using TechShopApi.Database;
 namespace TechShopApi.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261126115619_InitialMigration")]
+    [Migration("20261126131459_InitialMigration")]
     partial class InitialMigration
     {
         /// <inheritdoc />
