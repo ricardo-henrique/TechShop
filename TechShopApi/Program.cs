@@ -160,7 +160,7 @@ app.UseExceptionHandler();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
-    app.MapScalarApiReference(options =>
+    app.MapScalarApiReference("/docs", options =>
     {
         options
             .WithTitle("TechShopApi Documentation")

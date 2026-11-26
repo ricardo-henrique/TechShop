@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
 using TechShopApi.DTOs;
 using TechShopApi.Exceptions;
@@ -22,6 +23,7 @@ public class AuthController : ControllerBase
 
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting("AuthPolicy")]
     public async Task<ActionResult<AuthResponseDto>> Login(LoginDto dto)
     {
         var response = await _authService.LoginAsync(dto);
@@ -30,6 +32,7 @@ public class AuthController : ControllerBase
 
     [HttpPost("register")]
     [AllowAnonymous]
+    [EnableRateLimiting("AuthPolicy")]
     public async Task<ActionResult<UserResponseDto>> Register(RegisterUserDto dto)
     {
         var created = await _userService.RegisterUserAsync(dto);

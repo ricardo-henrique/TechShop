@@ -20,7 +20,7 @@ public class TokenService : ITokenService
     public (string Token, DateTime ExpiresAt) GenerateJwtToken(UserEntity user)
     {
         var jwtSection = _configuration.GetSection("Jwt");
-        var secretKey = jwtSection["SecretKey"]
+        var secretKey = jwtSection["Key"]
             ?? throw new InvalidOperationException("JWT SecretKey is missing from configuration.");
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
@@ -58,8 +58,8 @@ public class TokenService : ITokenService
     public ClaimsPrincipal GetPrincipalFromExpiredToken(string expiredToken)
     {
         var jwtSection = _configuration.GetSection("Jwt");
-        var secretKey = jwtSection["SecretKey"]
-            ?? throw new InvalidOperationException("JWT SecretKey is missing from configuration.");
+        var secretKey = jwtSection["Key"]
+            ?? throw new InvalidOperationException("JWT Key is missing from configuration.");
 
         var tokenValidationParameters = new TokenValidationParameters
         {
