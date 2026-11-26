@@ -45,7 +45,7 @@ builder.Services.AddScoped<IOrderService, OrderService>();
 // 5. JWT Authentication & Authorization
 var jwtSection = builder.Configuration.GetSection("Jwt");
 var secretKey = Encoding.UTF8.GetBytes(
-    jwtSection["SecretKey"] ?? throw new InvalidOperationException("JWT SecretKey is missing."));
+    jwtSection["Key"] ?? throw new InvalidOperationException("JWT SecretKey is missing."));
 
 builder.Services.AddAuthentication(options =>
 {
