@@ -1,6 +1,6 @@
 # TechShop API
 
-API REST de uma loja virtual, desenvolvida em ASP.NET Core. O projeto oferece cadastro e autenticação de usuários, catálogo de produtos e categorias, gerenciamento de endereços e fluxo de pedidos, com permissões baseadas em papéis.
+API REST de uma loja virtual, desenvolvida em ASP.NET Core. O projeto oferece cadastro e autenticação de usuários, catálogo de produtos e categorias, gerenciamento de endereços, sistema de cupons de desconto e fluxo de pedidos com permissões baseadas em papéis.
 
 ## Índice
 
@@ -19,6 +19,7 @@ API REST de uma loja virtual, desenvolvida em ASP.NET Core. O projeto oferece ca
 - Cadastro e gerenciamento de endereços do usuário autenticado.
 - Consulta pública de produtos e categorias.
 - Cadastro, edição e remoção de produtos e categorias por vendedores e administradores.
+- Sistema de cupons de desconto com validação, controle de uso por usuário e cálculo de desconto em pedidos.
 - Criação e consulta de pedidos pelo cliente; gerenciamento de pedidos por vendedores e administradores.
 - Tratamento global de erros com respostas no formato `ProblemDetails`.
 
@@ -36,7 +37,6 @@ API REST de uma loja virtual, desenvolvida em ASP.NET Core. O projeto oferece ca
 
 - .NET 10 SDK.
 - Uma instância MySQL acessível.
-- Banco de dados e tabelas da aplicação previamente preparados. A inicialização atual não executa migrations nem seed automático.
 
 ### Configuração
 
@@ -44,10 +44,10 @@ Configure a conexão e a chave JWT por variáveis de ambiente do PowerShell. Use
 
 ```powershell
 $env:ConnectionStrings__DefaultConnection = "Server=localhost;Port=3306;Database=techshop_dev;User=SEU_USUARIO;Password=SUA_SENHA;"
-$env:Jwt__SecretKey = "SUBSTITUA_POR_UM_SEGREDO_FORTE"
+$env:Jwt__Key = "SUBSTITUA_POR_UM_SEGREDO_FORTE"
 ```
 
-O código procura a chave em `Jwt:SecretKey`. Os arquivos `appsettings*.json` deste projeto usam a propriedade `Jwt:Key`; por isso, configure `Jwt__SecretKey` como acima ou ajuste a configuração para que o nome corresponda. A API não inicia sem essa chave.
+O programa procura a chave JWT em `Jwt:Key` nos arquivos `appsettings*.json`. Se preferir usar variável de ambiente, configure `Jwt__Key`. A API não inicia sem essa chave.
 
 ### Restaurar e iniciar
 
@@ -70,9 +70,9 @@ Authorization: Bearer <token>
 
 Papéis existentes:
 
-- `Customer`: consulta e mantém os próprios dados, cria pedidos e consulta/cancela os próprios pedidos.
-- `Seller`: gerencia produtos e categorias e consulta/atualiza pedidos.
-- `Admin`: gerencia usuários, produtos, categorias e pedidos.
+- `Customer`: consulta e mantém os próprios dados, valida e usa cupons, cria pedidos e consulta/cancela os próprios pedidos.
+- `Seller`: gerencia produtos, categorias e cupons; consulta/atualiza pedidos.
+- `Admin`: gerencia usuários, produtos, categorias, cupons e pedidos.
 
 O cadastro público cria sempre um usuário `Customer`. Não há criação automática de um usuário `Admin` na inicialização; a promoção de papel é uma operação administrativa protegida.
 
@@ -153,9 +153,33 @@ Exemplo: `GET /api/products?CategoryId=<guid>&InStockOnly=true&SortBy=LowPrice&P
 | `GET` | `/api/orders` | Lista todos os pedidos. | `Seller` ou `Admin` |
 | `GET` | `/api/orders/{id}` | Consulta um pedido pelo identificador. | `Seller` ou `Admin` |
 | `GET` | `/api/orders/my` | Lista os pedidos do cliente autenticado. | `Customer` |
-| `POST` | `/api/orders` | Cria um pedido para o cliente autenticado, com endereço e itens. | `Customer` |
+| `POST` | `/api/orders` | Cria um pedido para o cliente autenticado, com endereço, itens e cupom opcional. | `Customer` |
 | `PATCH` | `/api/orders/{id}/status` | Atualiza o status do pedido (`Pending`, `Paid`, `Shipped`, `Delivered` ou `Cancelled`). | `Seller` ou `Admin` |
 | `PATCH` | `/api/orders/{id}/cancel` | Cancela um pedido próprio pendente. | `Customer` |
+
+Ao criar um pedido via `POST /api/orders`, envie opcionalmente o campo `couponCode` no corpo da requisição. O cupom será validado, o desconto calculado e registrado no pedido. O mesmo cupom não pode ser usado duas vezes pelo mesmo cliente.
+
+### Cupons — `/api/coupons`
+
+| Método | Rota | O que faz | Autenticação |
+|---|---|---|---|
+| `GET` | `/api/coupons/validate/{code}` | Valida um cupom e calcula o desconto. Aceita `subtotal` opcional na query para simular o desconto. | `Customer` |
+| `GET` | `/api/coupons` | Lista todos os cupons. | `Seller` ou `Admin` |
+| `POST` | `/api/coupons` | Cria um novo cupom com código, percentual de desconto, valor mínimo pedido e data de expiração. | `Seller` ou `Admin` |
+| `DELETE` | `/api/coupons/{id}` | Remove um cupom. | `Seller` ou `Admin` |
+
+**Validações de cupom:**
+- Código deve ser único e será armazenado em maiúsculas.
+- Cupom deve estar ativo e não expirado.
+- Cliente não pode usar o mesmo cupom duas vezes.
+- Se definido um valor mínimo, o subtotal do pedido deve atingí-lo.
+- Desconto é calculado como percentual do subtotal do pedido.
+
+**Exemplo:** O cliente valida um cupom antes de criar o pedido:
+```
+GET /api/coupons/validate/DESCONTO10?subtotal=100
+```
+Retorna: desconto de 10%, valor final após desconto, taxa de expiração, etc.
 
 ## Limitação de requisições
 
