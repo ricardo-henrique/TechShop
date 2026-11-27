@@ -45,6 +45,45 @@ public class CouponService : ICouponService
         return MapToDto(coupon);
     }
 
+    public async Task<CouponValidationResponseDto> ValidateCouponAsync(string code, Guid userId, decimal? subtotal = null)
+    {
+        var normalizedCode = code.Trim().ToUpperInvariant();
+
+        var coupon = await _repository.GetByCodeAsync(normalizedCode)
+            ?? throw new NotFoundException(nameof(CouponEntity), normalizedCode);
+
+        if (!coupon.IsActive || (coupon.ExpiresAt.HasValue && coupon.ExpiresAt.Value <= DateTime.UtcNow))
+            throw new BusinessRuleException("This coupon is inactive or has expired.");
+
+        if (await _repository.HasUserUsedCouponAsync(userId, coupon.Id))
+            throw new BusinessRuleException("You have already used this coupon.");
+
+        decimal? discountAmount = null;
+        decimal? finalTotal = null;
+
+        if (subtotal.HasValue)
+        {
+            if (subtotal.Value < 0)
+                throw new BusinessRuleException("Cart subtotal cannot be negative.");
+
+            if (coupon.MinimumOrderAmount.HasValue && subtotal.Value < coupon.MinimumOrderAmount.Value)
+                throw new BusinessRuleException($"Minimum order amount of {coupon.MinimumOrderAmount.Value:C} is required for this coupon.");
+
+            discountAmount = Math.Round(subtotal.Value * (coupon.DiscountPercentage / 100m), 2);
+            finalTotal = subtotal.Value - discountAmount;
+        }
+
+        return new CouponValidationResponseDto(
+            Code: coupon.Code,
+            DiscountPercentage: coupon.DiscountPercentage,
+            MinimumOrderAmount: coupon.MinimumOrderAmount,
+            DiscountAmount: discountAmount,
+            FinalTotal: finalTotal,
+            ExpiresAt: coupon.ExpiresAt
+        );
+    }
+
+
     public async Task DeleteCouponAsync(Guid id)
     {
         var coupon = await _repository.GetByIdAsync(id)

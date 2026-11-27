@@ -19,28 +19,28 @@ public static class DbInitializer
         await context.Database.MigrateAsync();
 
         // 2. Seed initial Admin user if none exists
-        var adminSection = configuration.GetSection("DefaultAdmin");
-        var adminEmail = adminSection["Email"] ?? "admin@techshop.com";
+        //var adminSection = configuration.GetSection("DefaultAdmin");
+        //var adminEmail = adminSection["Email"] ?? "admin@techshop.com";
 
-        var adminExists = await context.Users.AnyAsync(u => u.Role == UserRole.Admin);
-        if (!adminExists)
-        {
-            var admin = new UserEntity
-            {
-                Name = adminSection["Name"] ?? "TechShop Admin",
-                Email = adminEmail,
-                Age = int.Parse(adminSection["Age"] ?? "30"),
-                Cpf = adminSection["Cpf"] ?? "00000000000",
-                Role = UserRole.Admin,
-                CreatedAt = DateTime.UtcNow
-            };
+        //var adminExists = await context.Users.AnyAsync(u => u.Role == UserRole.Admin);
+        //if (!adminExists)
+        //{
+        //    var admin = new UserEntity
+        //    {
+        //        Name = adminSection["Name"] ?? "TechShop Admin",
+        //        Email = adminEmail,
+        //        Age = int.Parse(adminSection["Age"] ?? "30"),
+        //        Cpf = adminSection["Cpf"] ?? "00000000000",
+        //        Role = UserRole.Admin,
+        //        CreatedAt = DateTime.UtcNow
+        //    };
 
-            var rawPassword = adminSection["Password"] ?? "Admin@123456";
-            admin.Password = passwordHasher.HashPassword(admin, rawPassword);
+        //    var rawPassword = adminSection["Password"] ?? "Admin@123456";
+        //    admin.Password = passwordHasher.HashPassword(admin, rawPassword);
 
-            await context.Users.AddAsync(admin);
-            await context.SaveChangesAsync();
-        }
+        //    await context.Users.AddAsync(admin);
+        //    await context.SaveChangesAsync();
+        //}
 
         //// 3. Optional: Seed starter categories if the table is empty
         //if (!await context.Categories.AnyAsync())

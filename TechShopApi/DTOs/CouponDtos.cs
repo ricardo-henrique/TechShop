@@ -18,3 +18,12 @@ public record CreateCouponDto(
     [Range(0.01, 999999.99)] decimal? MinimumOrderAmount,
     DateTime? ExpiresAt
 );
+
+public record CouponValidationResponseDto(
+    string Code,
+    decimal DiscountPercentage,
+    decimal? MinimumOrderAmount,
+    decimal? DiscountAmount,
+    decimal? FinalTotal,
+    DateTime? ExpiresAt
+);

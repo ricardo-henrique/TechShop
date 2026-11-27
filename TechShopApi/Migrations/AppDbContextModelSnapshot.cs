@@ -105,6 +105,39 @@ namespace TechShopApi.Migrations
                     b.ToTable("categories");
                 });
 
+            modelBuilder.Entity("TechShopApi.Entities.CouponEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal>("DiscountPercentage")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<decimal?>("MinimumOrderAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("coupons");
+                });
+
             modelBuilder.Entity("TechShopApi.Entities.OrderEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -113,8 +146,14 @@ namespace TechShopApi.Migrations
                     b.Property<Guid>("AddressId")
                         .HasColumnType("char(36)");
 
+                    b.Property<Guid?>("CouponId")
+                        .HasColumnType("char(36)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -133,6 +172,8 @@ namespace TechShopApi.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AddressId");
+
+                    b.HasIndex("CouponId");
 
                     b.HasIndex("UserId");
 
@@ -205,6 +246,38 @@ namespace TechShopApi.Migrations
                     b.HasIndex("CategoryId");
 
                     b.ToTable("products");
+                });
+
+            modelBuilder.Entity("TechShopApi.Entities.UserCouponUsageEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("CouponId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CouponId");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("UserId", "CouponId")
+                        .IsUnique();
+
+                    b.ToTable("user_coupon_usages");
                 });
 
             modelBuilder.Entity("TechShopApi.Entities.UserEntity", b =>
@@ -283,6 +356,10 @@ namespace TechShopApi.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("TechShopApi.Entities.CouponEntity", "Coupon")
+                        .WithMany()
+                        .HasForeignKey("CouponId");
+
                     b.HasOne("TechShopApi.Entities.UserEntity", "User")
                         .WithMany("Orders")
                         .HasForeignKey("UserId")
@@ -290,6 +367,8 @@ namespace TechShopApi.Migrations
                         .IsRequired();
 
                     b.Navigation("Address");
+
+                    b.Navigation("Coupon");
 
                     b.Navigation("User");
                 });
@@ -324,9 +403,41 @@ namespace TechShopApi.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("TechShopApi.Entities.UserCouponUsageEntity", b =>
+                {
+                    b.HasOne("TechShopApi.Entities.CouponEntity", "Coupon")
+                        .WithMany("Usages")
+                        .HasForeignKey("CouponId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TechShopApi.Entities.OrderEntity", "Order")
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TechShopApi.Entities.UserEntity", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Coupon");
+
+                    b.Navigation("Order");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("TechShopApi.Entities.CategoryEntity", b =>
                 {
                     b.Navigation("Products");
+                });
+
+            modelBuilder.Entity("TechShopApi.Entities.CouponEntity", b =>
+                {
+                    b.Navigation("Usages");
                 });
 
             modelBuilder.Entity("TechShopApi.Entities.OrderEntity", b =>
